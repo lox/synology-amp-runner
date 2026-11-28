@@ -10,6 +10,10 @@ export HOME="${root}/home"
 export AMP_HOME="${HOME}/.amp"
 readonly amp_data_dir="${HOME}/.local/share/amp"
 readonly amp_secrets_file="${amp_data_dir}/secrets.json"
+# DSM mounts /tmp noexec, and Amp's Bun runtime unpacks native modules into
+# the temp directory and loads them from there ("failed to map segment").
+export TMPDIR="${root}/tmp"
+export BUN_TMPDIR="${TMPDIR}"
 
 # Agent shell commands inherit this process's environment, so no credential
 # may live in it.
@@ -39,8 +43,8 @@ if [[ -n "${AMP_RUNNER_MEMORY_SOFT_LIMIT_BYTES:-}" ]]; then
 	fi
 fi
 
-mkdir -p "${HOME}" "${workspace}"
-chmod 0700 "${HOME}" "${workspace}"
+mkdir -p "${HOME}" "${workspace}" "${TMPDIR}"
+chmod 0700 "${HOME}" "${workspace}" "${TMPDIR}"
 if [[ ! -e "${workspace}/AGENTS.md" ]]; then
 	cp "${root}/runner-AGENTS.md" "${workspace}/AGENTS.md"
 fi

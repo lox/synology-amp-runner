@@ -121,6 +121,11 @@ secrets="${root}/home/.local/share/amp/secrets.json"
 [[ "$(mode "${secrets}")" == 600 ]] || fail "secrets.json is not 0600"
 grep -qx -- '--no-tui --runner-id custom-id --no-remote-control-terminal' "${sandbox}/amp.args" || fail "unexpected amp args: $(cat "${sandbox}/amp.args")"
 [[ "$(cat "${sandbox}/amp.pwd")" == "${root}/workspace" ]] || fail "runner did not start in the workspace"
+# DSM's /tmp is noexec, so Bun must unpack native modules on the volume.
+for var in TMPDIR BUN_TMPDIR; do
+	grep -qx "${var}=${root}/tmp" "${sandbox}/amp.env" || fail "${var} is not on the volume"
+done
+[[ "$(mode "${root}/tmp")" == 700 ]] || fail "temp dir is not 0700"
 cmp -s "${root}/workspace/AGENTS.md" "${repo}/package/runner-AGENTS.md" || fail "AGENTS.md not installed"
 [[ "$(readlink "${root}/bin/amp")" == "${root}/home/.amp/bin/amp" ]] || fail "amp is not linked into bin"
 grep -q "^Environment=PATH=/volume1/amp-runner/bin:" "${repo}/package/amp-runner.service" || fail "bin is not first on the unit's PATH"
