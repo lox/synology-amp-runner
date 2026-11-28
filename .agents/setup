@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb to run tests/run.sh, which needs bash, jq, and shellcheck.
+set -euo pipefail
+
+missing=()
+for pkg in jq shellcheck; do
+	dpkg -s "${pkg}" >/dev/null 2>&1 || missing+=("${pkg}")
+done
+
+if [[ ${#missing[@]} -gt 0 ]]; then
+	echo "Installing ${missing[*]}"
+	time {
+		sudo apt-get update -qq
+		sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
+	}
+else
+	echo "jq and shellcheck already installed"
+fi
+
+shellcheck --version | sed -n 2p

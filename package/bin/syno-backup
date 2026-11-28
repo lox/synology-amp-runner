@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Exports and lists DSM configuration backups.
+set -euo pipefail
+
+readonly root="${AMP_RUNNER_ROOT:-/volume1/amp-runner}"
+readonly backups_dir="${root}/backups"
+readonly synoconfbkp="${SYNOCONFBKP:-/usr/syno/bin/synoconfbkp}"
+# shellcheck source=package/amp-runner-env
+. "${root}/amp-runner-env"
+readonly keep="${BACKUP_KEEP:-10}"
+
+case "${1:-create}" in
+	create)
+		mkdir -p "${backups_dir}"
+		chmod 0700 "${backups_dir}"
+		# The same export as Control Panel > Update & Restore > Configuration
+		# Backup: users, groups, shares, and service settings, not data.
+		file="${backups_dir}/dsm-$(date +%Y%m%d-%H%M%S).dss"
+		"${synoconfbkp}" export --filepath="${file}" >/dev/null
+		[[ -s "${file}" ]] || {
+			echo "syno-backup: synoconfbkp wrote no ${file}" >&2
+			exit 1
+		}
+		chmod 0600 "${file}"
+		echo "${file}"
+		# Keep the newest ${keep} backups; the names sort by date.
+		find "${backups_dir}" -maxdepth 1 -name 'dsm-*.dss' | sort -r \
+			| tail -n "+$((keep + 1))" | while read -r old; do rm -f "${old}"; done
+		;;
+	list)
+		echo "Saved by syno-backup (${backups_dir}):"
+		ls -lh "${backups_dir}"/dsm-*.dss 2>/dev/null || echo "  none"
+		;;
+	*)
+		echo "usage: syno-backup [create|list]" >&2
+		exit 2
+		;;
+esac

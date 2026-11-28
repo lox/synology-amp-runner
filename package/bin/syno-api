@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Calls DSM's local web API as root through synowebapi, so no DSM password is
+# stored anywhere.
+set -euo pipefail
+
+readonly synowebapi="${SYNOWEBAPI:-/usr/syno/bin/synowebapi}"
+# Methods that only read. Anything else goes through -X METHOD --confirm.
+readonly read_methods='^(get|list|info|query|load|status)(_[a-z0-9_]+)?$'
+# APIs that touch volumes, storage pools, packages, DSM updates, or files.
+# syno-api refuses to change them even with --confirm.
+readonly locked_apis='^SYNO\.(Storage|Core\.Storage|Core\.Upgrade|Core\.Package|FileStation)(\.|$)'
+readonly locked_methods='^(reboot|shutdown|poweroff|delete_share)$'
+
+usage() {
+	cat >&2 <<'EOF'
+usage: syno-api API METHOD [key=JSON ...]
+       syno-api -X METHOD --confirm API [key=JSON ...]
+
+Runs a DSM web API method as root, for example:
+  syno-api SYNO.Core.System info
+  syno-api SYNO.Core.Share list version=1 additional='["share_quota","encryption"]'
+  syno-api SYNO.Core.EventScheduler get task_name='"amp-runner on-boot"'
+
+synowebapi JSON-decodes every value, so quote strings as JSON: name='"x"'.
+version defaults to 1. `syno-api SYNO.API.Info query query='"all"'` lists APIs.
+
+Only read methods (get, list, info, query, load, status, and their _suffixed
+forms) run by default. Any other method changes the NAS and needs
+-X METHOD --confirm, which you pass only after the user asked for that exact
+change and syno-backup has run. Storage, package, DSM update, and File Station
+APIs, reboot, and shutdown are refused even then.
+EOF
+	exit 2
+}
+
+write_method=""
+confirm=false
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		-X | --method)
+			write_method="${2:-}"
+			shift
+			;;
+		--confirm) confirm=true ;;
+		-h | --help) usage ;;
+		-*) usage ;;
+		*) break ;;
+	esac
+	shift
+done
+
+api="${1:-}"
+[[ "${api}" =~ ^SYNO\.[A-Za-z0-9_.]+$ ]] || usage
+shift
+if [[ -n "${write_method}" ]]; then
+	method="${write_method}"
+else
+	method="${1:-}"
+	shift || true
+fi
+[[ "${method}" =~ ^[A-Za-z0-9_]+$ ]] || usage
+
+if [[ -z "${write_method}" && ! "${method}" =~ ${read_methods} ]]; then
+	echo "syno-api: ${method} may change the NAS; use -X ${method} --confirm only after the user asked for this change" >&2
+	exit 2
+fi
+if [[ -n "${write_method}" ]]; then
+	if [[ "${confirm}" != true ]]; then
+		echo "syno-api: -X ${method} changes the NAS; add --confirm only after the user asked for this change" >&2
+		exit 2
+	fi
+	if [[ "${api}" =~ ${locked_apis} || "${method}" =~ ${locked_methods} ]]; then
+		echo "syno-api: refusing ${api} ${method}: storage, packages, DSM updates, files, reboot, and shutdown are off limits" >&2
+		exit 2
+	fi
+fi
+
+args=(--exec "api=${api}" "method=${method}")
+version=false
+for param in "$@"; do
+	[[ "${param}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || {
+		echo "syno-api: parameters must look like key=JSON, not: ${param}" >&2
+		exit 2
+	}
+	[[ "${param}" == version=* ]] && version=true
+	[[ "${param}" =~ ^(api|method)= ]] && usage
+	args+=("${param}")
+done
+[[ "${version}" == true ]] || args+=(version=1)
+
+out="$("${synowebapi}" "${args[@]}" 2>&1)" || true
+# synowebapi prints a "[Line N] Exec WebAPI: ..." banner before the JSON reply.
+json="$(printf '%s\n' "${out}" | awk 'found { print; next } /^[[:space:]]*\{/ { found = 1; print }')"
+if [[ -z "${json}" ]]; then
+	printf '%s\n' "${out}" >&2
+	echo "syno-api: no JSON reply from ${api} ${method}" >&2
+	exit 1
+fi
+if command -v jq >/dev/null 2>&1 && printf '%s' "${json}" | jq . 2>/dev/null; then
+	:
+else
+	printf '%s\n' "${json}"
+fi
+# DSM puts the top-level "success" key last.
+success="$(printf '%s\n' "${json}" | grep -o '"success"[[:space:]]*:[[:space:]]*[a-z]*' | tail -n 1 || true)"
+if [[ "${success}" != *true ]]; then
+	echo "syno-api: ${api} ${method} failed" >&2
+	exit 1
+fi

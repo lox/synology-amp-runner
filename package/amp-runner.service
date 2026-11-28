@@ -1,0 +1,46 @@
+[Unit]
+Description=Amp runner for Synology DSM
+Documentation=https://github.com/lox/synology-amp-runner
+Wants=network-online.target
+After=network-online.target
+# DSM mounts /volume1 with its own scripts rather than mount units, so this may
+# not delay the start; Restart= below retries until the volume is there.
+RequiresMountsFor=/volume1/amp-runner
+
+[Service]
+Type=simple
+Environment=AMP_RUNNER_ROOT=/volume1/amp-runner
+Environment=PATH=/volume1/amp-runner/bin:/usr/syno/sbin:/usr/syno/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# run.sh writes this to the unit's cgroup v1 memory.soft_limit_in_bytes, the
+# closest equivalent of MemoryHigh=1G on DSM's kernel.
+Environment=AMP_RUNNER_MEMORY_SOFT_LIMIT_BYTES=1073741824
+ExecStart=/volume1/amp-runner/run.sh
+Restart=always
+RestartSec=30
+# Keep retrying instead of giving up after five quick failures. systemd 219
+# reads StartLimitInterval here; newer versions still accept it.
+StartLimitInterval=0
+
+# File sharing and the Protect archive win every contest for resources. The
+# limits cover the runner and every command its agents start.
+#
+# DSM 7 on the DS1019+ runs kernel 4.4 with cgroup v1 and systemd 219, which
+# have no MemoryHigh, MemorySwapMax, CPUWeight, IOWeight, TasksMax, or
+# OOMPolicy. These are the cgroup v1 settings that systemd 219 understands:
+# MemoryLimit is the hard cap (MemoryMax), CPUShares=205 and BlockIOWeight=100
+# are a fifth of the defaults (CPUWeight=20, IOWeight=20), and CPUQuota keeps
+# two of the four cores free for DSM whatever the runner does.
+MemoryLimit=1536M
+CPUShares=205
+CPUQuota=200%
+BlockIOWeight=100
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# Make the runner the OOM killer's first choice under memory pressure. systemd
+# 219 has no OOMPolicy and never stops a unit because one of its child
+# processes was killed, which matches the gateway's OOMPolicy=continue.
+OOMScoreAdjust=800
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+# Settings for the Amp runner. Edit, then run `sudo /volume1/amp-runner/manage.sh restart`.
+# Package updates keep your values and append settings that new releases add.
+# Credentials do not belong here: use `sudo /volume1/amp-runner/manage.sh credential set <name>`.
+
+# Runner ID shown in Amp.
+RUNNER_ID="wandi-nas"
+# Terminal access from ampcode.com to threads on this runner.
+AMP_REMOTE_CONTROL_TERMINAL="false"
+# Number of syno-backup files to keep in /volume1/amp-runner/backups.
+BACKUP_KEEP="10"

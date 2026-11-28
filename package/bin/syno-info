@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Reports the NAS's model, DSM version, load, memory, volumes, disks, fans, and
+# key service states. Works without jq and never wakes sleeping disks.
+set -uo pipefail
+
+readonly services="pkg-synosamba-smbd nfs-server sshd nginx synoscgi amp-runner"
+
+conf() { sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "$2" 2>/dev/null | head -n 1; }
+meminfo_mb() { awk -v k="$1:" '$1 == k { print int($2 / 1024) }' /proc/meminfo; }
+
+echo "== System"
+echo "model: $(conf upnpmodelname /etc.defaults/synoinfo.conf) ($(cat /proc/sys/kernel/syno_hw_version 2>/dev/null || echo unknown))"
+echo "hostname: $(hostname)"
+echo "dsm: $(conf productversion /etc.defaults/VERSION)-$(conf buildnumber /etc.defaults/VERSION) Update $(conf smallfixnumber /etc.defaults/VERSION)"
+echo "kernel: $(uname -r)"
+echo "uptime_hours: $(($(cut -d. -f1 /proc/uptime) / 3600))"
+echo "cpus: $(nproc)"
+echo "load: $(cut -d' ' -f1-3 /proc/loadavg)"
+
+echo "== Memory (MiB)"
+echo "total: $(meminfo_mb MemTotal), available: $(meminfo_mb MemAvailable), swap_used: $(($(meminfo_mb SwapTotal) - $(meminfo_mb SwapFree)))"
+runner_mem=/sys/fs/cgroup/memory/system.slice/amp-runner.service/memory.usage_in_bytes
+if [[ -r "${runner_mem}" ]]; then
+	echo "amp_runner: $(($(cat "${runner_mem}") / 1048576))"
+fi
+echo "top:"
+ps -eo rss=,comm= --sort=-rss 2>/dev/null | head -n 8 | awk '{ printf "  %6d %s\n", $1 / 1024, $2 }'
+
+echo "== Volumes"
+df -h /volume[0-9]* 2>/dev/null | awk 'NR == 1 || $6 ~ /^\/volume[0-9]+$/'
+grep -A 3 '^md' /proc/mdstat 2>/dev/null | grep -E '^md|blocks' | sed 's/^/  /'
+
+echo "== Disks"
+for disk in /dev/sata[0-9] /dev/sata[0-9][0-9] /dev/sd[a-z]; do
+	[[ -b "${disk}" ]] || continue
+	if ! command -v smartctl >/dev/null 2>&1; then
+		echo "${disk}: smartctl not found"
+		continue
+	fi
+	# -n standby skips disks that are spun down instead of waking them.
+	out="$(smartctl -n standby -H -i -A "${disk}" 2>/dev/null)"
+	if grep -qi 'is in STANDBY mode' <<<"${out}"; then
+		echo "${disk}: in standby, not woken"
+		continue
+	fi
+	model="$(sed -n 's/^Device Model: *//p; s/^Model Number: *//p' <<<"${out}" | head -n 1)"
+	health="$(sed -n 's/^SMART overall-health self-assessment test result: *//p' <<<"${out}")"
+	temp="$(awk '$2 == "Temperature_Celsius" || $2 == "Airflow_Temperature_Cel" { print $10; exit }' <<<"${out}")"
+	realloc="$(awk '$2 == "Reallocated_Sector_Ct" { print $10 }' <<<"${out}")"
+	pending="$(awk '$2 == "Current_Pending_Sector" { print $10 }' <<<"${out}")"
+	echo "${disk}: ${model:-unknown}, health ${health:-unknown}, ${temp:-?}C, reallocated ${realloc:-?}, pending ${pending:-?}"
+done
+
+echo "== Fans and temperature"
+grep -iE '^fan|^(support_)?fan' /etc/synoinfo.conf 2>/dev/null | sed 's/^/  /'
+for zone in /sys/class/thermal/thermal_zone*/temp; do
+	[[ -r "${zone}" ]] && echo "  $(basename "$(dirname "${zone}")"): $(($(cat "${zone}") / 1000))C"
+done
+
+echo "== Services"
+for s in ${services}; do
+	printf '  %s: %s\n' "${s}" "$(systemctl is-active "${s}.service" 2>/dev/null || true)"
+done
