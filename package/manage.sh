@@ -50,8 +50,10 @@ install_unit() {
 	systemctl enable "${unit}"
 }
 
+# boot_task_exists looks for the task in the list of event tasks. Do not use
+# EventScheduler get: DSM answers it with success and no data for any name.
 boot_task_exists() {
-	"${syno_api}" SYNO.Core.EventScheduler get task_name="\"${boot_task}\"" >/dev/null 2>&1
+	"${syno_api}" SYNO.Core.EventScheduler list 2>/dev/null | grep -qF "\"${boot_task}\""
 }
 
 # install_boot_task adds a DSM Task Scheduler task that runs on-boot as root at
@@ -115,7 +117,7 @@ do_status() {
 		return 1
 	fi
 	echo "Unit: $(systemctl is-enabled "${unit}" 2>/dev/null || true), $(systemctl is-active "${unit}" 2>/dev/null || true)"
-	systemctl show "${unit}" -p MemoryLimit -p CPUShares -p CPUQuotaPerSecUSec -p BlockIOWeight 2>/dev/null || true
+	systemctl show "${unit}" -p MemoryLimit -p CPUShares -p CPUAffinity 2>/dev/null || true
 	memory="/sys/fs/cgroup/memory/system.slice/${unit}/memory.usage_in_bytes"
 	if [[ -r "${memory}" ]]; then
 		echo "Memory in use: $(($(cat "${memory}") / 1048576)) MiB"

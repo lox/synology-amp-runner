@@ -17,11 +17,11 @@ This runner runs as root on the production Synology DS1019+ ("synology-nas", 192
 
 ## Resources
 
-The NAS has 4 slow Celeron cores and 8 GB of RAM. The runner's systemd unit caps it at 1.5 GB of memory and two cores, and gives it the lowest CPU and I/O priority. Keep commands light: no builds, no browsers, no large downloads, no `find` or `du` across whole volumes, no checksumming archives, and no `smartctl` self-tests. Commands that read many files compete with file sharing for disk I/O even at low priority. Check `syno-info` before anything heavy.
+The NAS has 4 slow Celeron cores and 8 GB of RAM. The runner's systemd unit caps it at 1.5 GB of memory, pins it to cores 2 and 3 so cores 0 and 1 stay free for DSM, and gives it the lowest CPU and I/O priority. Keep commands light: no builds, no browsers, no large downloads, no `find` or `du` across whole volumes, no checksumming archives, and no `smartctl` self-tests. Commands that read many files compete with file sharing for disk I/O even at low priority. Check `syno-info` before anything heavy.
 
 ## Helpers
 
-- `syno-info`: model, DSM version, uptime, load, memory, volumes, RAID state, disk SMART health and temperatures (skipping disks in standby), fans, and key service states.
+- `syno-info`: model, DSM version, uptime, load, memory, volumes, RAID state, SATA disk SMART health and temperatures (skipping disks in standby), system and CPU temperatures, fan mode, and key service states.
 - `syno-api API METHOD [key=JSON ...]`: DSM's web API as root, such as `syno-api SYNO.Core.System info`, `syno-api SYNO.Core.Share list`, or `syno-api SYNO.API.Info query query='"all"'`. Values are JSON, so quote strings: `name='"x"'`.
 - `syno-api` runs only read methods (get, list, info, query, load, status). After the user explicitly asks for a change and `syno-backup` has run, use `syno-api -X METHOD --confirm API ...`. Storage, package, update, and File Station APIs, reboot, and shutdown are refused even then.
 - `syno-backup` exports the DSM configuration to `/volume1/amp-runner/backups`; `syno-backup list` shows the exports.

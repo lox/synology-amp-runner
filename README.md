@@ -19,8 +19,8 @@ DSM 7 on the DS1019+ runs kernel 4.4 with cgroup v1 and systemd 219, which lack 
 | --- | --- |
 | `MemoryHigh=1G` | `memory.soft_limit_in_bytes` = 1 GiB, which `run.sh` writes to the unit's cgroup itself |
 | `MemoryMax=1536M` | `MemoryLimit=1536M` |
-| `CPUWeight=20` | `CPUShares=205` (a fifth of the default 1024), plus `CPUQuota=200%`, which leaves two of the four cores to DSM |
-| `IOWeight=20` | `BlockIOWeight=100` (a fifth of the default 500) |
+| `CPUWeight=20` | `CPUShares=205` (a fifth of the default 1024), plus `CPUAffinity=2 3`, which keeps cores 0 and 1 free for DSM. The kernel has no CFS bandwidth control, so `CPUQuota` would not be enforced |
+| `IOWeight=20` | None: the kernel's blkio controller has no weights, so `BlockIOWeight` would not be enforced. The best-effort I/O priority 7 below does work, with DSM's cfq scheduler |
 | `Nice=10`, best-effort I/O priority 7, `OOMScoreAdjust=800` | Same |
 | `OOMPolicy=continue` | systemd 219's behaviour: killing an agent command does not stop the unit |
 
@@ -79,7 +79,7 @@ Run it with `sudo`.
 
 | Helper | Effect |
 | --- | --- |
-| `syno-info` | Model, DSM version, uptime, load, memory, volumes and RAID state, disk SMART health and temperatures (disks in standby are not woken), fans, key service states |
+| `syno-info` | Model, DSM version, uptime, load, memory, volumes and RAID state, SATA disk SMART health and temperatures (disks in standby are not woken; DSM's smartctl cannot read the NVMe cache), system and CPU temperatures, fan mode, key service states |
 | `syno-api API METHOD [key=JSON ...]` | DSM web API as root, such as `syno-api SYNO.Core.System info`; writes need `-X METHOD --confirm` |
 | `syno-backup [create\|list]` | Export the DSM configuration (`.dss`, the same as Control Panel > Update & Restore > Configuration Backup) to `/volume1/amp-runner/backups`, keeping `BACKUP_KEEP` |
 

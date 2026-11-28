@@ -34,9 +34,11 @@ cat > "${sandbox}/stubs/synowebapi" <<EOF
 echo "\$*" >> "${sandbox}/synowebapi.log"
 echo "[Line 254] Exec WebAPI:  api=\$2, version=1, method=\$3"
 case "\$2 \$3" in
-	"api=SYNO.Core.EventScheduler method=get")
-		if [[ -e "${sandbox}/boot-task" ]]; then echo '{"data":{"task_name":"amp-runner on-boot"},"success":true}'
-		else echo '{"error":{"code":4800},"success":false}'; fi ;;
+	# Like DSM 7.4: get succeeds with no data whatever the name; list shows tasks.
+	"api=SYNO.Core.EventScheduler method=get") echo '{"httpd_restart":false,"success":true}' ;;
+	"api=SYNO.Core.EventScheduler method=list")
+		if [[ -e "${sandbox}/boot-task" ]]; then echo '{"data":[{"task_name":"amp-runner on-boot"}],"success":true}'
+		else echo '{"data":[],"success":true}'; fi ;;
 	"api=SYNO.Core.EventScheduler.Root method=create") touch "${sandbox}/boot-task"; echo '{"success":true}' ;;
 	"api=SYNO.Core.EventScheduler method=delete") rm -f "${sandbox}/boot-task"; echo '{"success":true}' ;;
 	"api=SYNO.Test.Fail method=get") echo '{"error":{"code":102},"success":false}' ;;

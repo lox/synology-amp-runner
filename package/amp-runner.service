@@ -27,13 +27,14 @@ StartLimitInterval=0
 # DSM 7 on the DS1019+ runs kernel 4.4 with cgroup v1 and systemd 219, which
 # have no MemoryHigh, MemorySwapMax, CPUWeight, IOWeight, TasksMax, or
 # OOMPolicy. These are the cgroup v1 settings that systemd 219 understands:
-# MemoryLimit is the hard cap (MemoryMax), CPUShares=205 and BlockIOWeight=100
-# are a fifth of the defaults (CPUWeight=20, IOWeight=20), and CPUQuota keeps
-# two of the four cores free for DSM whatever the runner does.
+# MemoryLimit is the hard cap (MemoryMax), and CPUShares=205 is a fifth of the
+# default (CPUWeight=20). DSM's kernel lacks CFS bandwidth control and blkio
+# weights, so CPUQuota and BlockIOWeight would be accepted but not enforced.
+# Instead, CPUAffinity keeps cores 0 and 1 free for DSM whatever the runner
+# does, and the best-effort I/O priority below works with DSM's cfq scheduler.
 MemoryLimit=1536M
 CPUShares=205
-CPUQuota=200%
-BlockIOWeight=100
+CPUAffinity=2 3
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

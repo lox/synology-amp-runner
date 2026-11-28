@@ -38,7 +38,9 @@ for disk in /dev/sata[0-9] /dev/sata[0-9][0-9] /dev/sd[a-z]; do
 		continue
 	fi
 	# -n standby skips disks that are spun down instead of waking them.
-	out="$(smartctl -n standby -H -i -A "${disk}" 2>/dev/null)"
+	# -d sat: without it, DSM's smartctl 6.5 treats SATA disks as SCSI and
+	# reports no SMART capability.
+	out="$(smartctl -d sat -n standby -H -i -A "${disk}" 2>/dev/null)"
 	if grep -qi 'is in STANDBY mode' <<<"${out}"; then
 		echo "${disk}: in standby, not woken"
 		continue
@@ -52,9 +54,17 @@ for disk in /dev/sata[0-9] /dev/sata[0-9][0-9] /dev/sd[a-z]; do
 done
 
 echo "== Fans and temperature"
-grep -iE '^fan|^(support_)?fan' /etc/synoinfo.conf 2>/dev/null | sed 's/^/  /'
-for zone in /sys/class/thermal/thermal_zone*/temp; do
-	[[ -r "${zone}" ]] && echo "  $(basename "$(dirname "${zone}")"): $(($(cat "${zone}") / 1000))C"
+# DSM reports the system temperature and fan mode through its API; the CPU
+# package and cores are in hwmon (coretemp). DSM has no thermal zones.
+api="$(dirname -- "$(readlink -f -- "$0")")/syno-api"
+sys_temp="$("${api}" SYNO.Core.System info 2>/dev/null | grep -o '"sys_temp"[[:space:]]*:[[:space:]]*[0-9]*' | grep -o '[0-9]*$')"
+echo "  system: ${sys_temp:-?}C"
+fan_mode="$("${api}" SYNO.Core.Hardware.FanSpeed get 2>/dev/null | grep -o '"dual_fan_speed"[[:space:]]*:[[:space:]]*"[^"]*"' | cut -d'"' -f4)"
+echo "  fan mode: ${fan_mode:-unknown}"
+for input in /sys/class/hwmon/hwmon*/temp*_input; do
+	[[ -r "${input}" ]] || continue
+	label="$(cat "${input%_input}_label" 2>/dev/null || basename "${input}")"
+	echo "  ${label}: $(($(cat "${input}") / 1000))C"
 done
 
 echo "== Services"
