@@ -4,7 +4,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-scripts=("${repo}"/install.sh "${repo}"/build/package.sh "${repo}"/package/*.sh "${repo}"/package/bin/* "${repo}"/tests/run.sh)
+scripts=("${repo}"/install.sh "${repo}"/build/package.sh "${repo}"/package/*.sh "${repo}"/package/bin/* "${repo}"/tests/run.sh "${repo}"/.buildkite/release)
 bash -n "${scripts[@]}"
 shellcheck -x "${scripts[@]}"
 
