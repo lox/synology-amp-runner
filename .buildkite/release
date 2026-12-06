@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Publishes dist/synology-amp-runner.tgz and install.sh as the GitHub release for the tag being built.
+# The chinmina-token plugin exports GH_TOKEN.
+set -euo pipefail
+
+./build/package.sh
+gh release create "$BUILDKITE_TAG" dist/synology-amp-runner.tgz install.sh \
+  --repo lox/synology-amp-runner --verify-tag --generate-notes

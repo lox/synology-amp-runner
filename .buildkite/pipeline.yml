@@ -1,0 +1,28 @@
+agents:
+  queue: default
+
+steps:
+  - label: ":bash: Test and package"
+    key: check
+    plugins:
+      - mise#v1.1.6: ~
+    command: ./tests/run.sh && ./build/package.sh
+    timeout_in_minutes: 5
+
+  # Builds of a vX.Y.Z tag publish the GitHub release. Chinmina vends the
+  # GitHub token; see lox/chinmina-config's profiles.yaml.
+  - label: ":rocket: Release"
+    key: release
+    depends_on: check
+    if: build.tag =~ /^v[0-9]+\.[0-9]+\.[0-9]+$$/
+    plugins:
+      - chinmina/chinmina-token#v1.4.0:
+          chinmina-url: https://lox-chinmina.fly.dev
+          audience: chinmina:lox
+          environment:
+            - GH_TOKEN=pipeline:release
+      - mise#v1.1.6: ~
+    command: .buildkite/release
+    concurrency: 1
+    concurrency_group: synology-amp-runner-release
+    timeout_in_minutes: 5
