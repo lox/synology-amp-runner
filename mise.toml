@@ -1,0 +1,4 @@
+# Tools for CI (.buildkite/pipeline.yml) and local `./tests/run.sh`.
+[tools]
+shellcheck = "0.11.0"
+gh = "2.106.1"

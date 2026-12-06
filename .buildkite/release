@@ -4,5 +4,5 @@
 set -euo pipefail
 
 ./build/package.sh
-mise exec gh@2.106.1 -- gh release create "$BUILDKITE_TAG" dist/synology-amp-runner.tgz install.sh \
+gh release create "$BUILDKITE_TAG" dist/synology-amp-runner.tgz install.sh \
   --repo lox/synology-amp-runner --verify-tag --generate-notes

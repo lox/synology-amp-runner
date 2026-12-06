@@ -1,7 +1,7 @@
 agents:
   queue: default
 
-# Attach the hosted cache volume; mise keeps shellcheck and gh there.
+# Attach the hosted cache volume; mise keeps the mise.toml tools there.
 cache: ".buildkite/cache-volume"
 
 steps:
@@ -9,7 +9,7 @@ steps:
     key: check
     plugins:
       - mise#v1.1.6: ~
-    command: mise exec shellcheck@0.11.0 -- ./tests/run.sh && ./build/package.sh
+    command: ./tests/run.sh && ./build/package.sh
     timeout_in_minutes: 5
 
   # Builds of a vX.Y.Z tag publish the GitHub release. Chinmina vends the
