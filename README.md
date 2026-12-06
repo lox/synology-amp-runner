@@ -85,7 +85,7 @@ Run it with `sudo`.
 
 ## Releases
 
-Run the **Release** workflow with a tag such as `v0.1.0`. It runs the tests, builds `synology-amp-runner.tgz`, and publishes it with `install.sh` as a GitHub release. `install.sh` installs the latest release, so publish one before following the install steps above.
+Push a tag such as `v0.1.0`. Buildkite runs the tests, builds `synology-amp-runner.tgz`, and publishes it with `install.sh` as a GitHub release. `install.sh` installs the latest release, so publish one before following the install steps above.
 
 ## Tests
 
