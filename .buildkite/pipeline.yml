@@ -4,9 +4,6 @@ agents:
 steps:
   - label: ":bash: Test and package"
     key: check
-    # Only this step gets the cache volume: other steps hold release or
-    # deploy credentials, so they never run tools a branch build could modify.
-    cache: ".buildkite/cache-volume"
     plugins:
       - mise#v1.1.6: ~
     command: ./tests/run.sh && ./build/package.sh
